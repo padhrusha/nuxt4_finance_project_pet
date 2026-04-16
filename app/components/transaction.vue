@@ -2,11 +2,11 @@
   <div class="grid grid-cols-2 py-4 border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100">
     <div class="flex items-center justify-between">
       <div class="flex items-center space-x-1.5">
-        <UIcon name="i-heroicons-arrow-up-right" class="text-green-600" />
-        <div>Salary</div>
+        <UIcon :name="icon" :class="iconColor" />
+        <div>{{transaction.description}}</div>
       </div>
       <div>
-        <UBadge color="neutral" variant="outline">Category</UBadge>
+        <UBadge color="neutral" variant="outline" v-if="transaction.category"> {{ transaction.category }}</UBadge>
       </div>
     </div>
     <div class="flex items-center justify-end space-x-2">
@@ -14,22 +14,31 @@
         {{ currency }}
       </div>
       <div>
-        <button>
           <UDropdownMenu :items="items">
             <UButton
+              :loading="isLoading"
               color="neutral"
               variant="ghost"
               icon="i-heroicons-ellipsis-horizontal"
             ></UButton>
           </UDropdownMenu>
-        </button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-const { currency } = useCurrency(300);
+
+const supabase = useSupabaseClient();
+const toast = useToast();
+
+const props = defineProps({
+  transaction: Object
+})
+
+const emit = defineEmits(['deleted']);
+
+const { currency } = useCurrency(props.transaction.amount);
 
 const items = [
   [
@@ -41,8 +50,52 @@ const items = [
     {
       label: "Delete",
       icon: "i-heroicons-trash-20-solid",
-      onSelect() {console.log("Delete")},
+      onSelect(){
+        deleteTransaction();
+      }
     },
   ],
 ];
+
+const icon = computed(
+  () =>  isIncome.value ? 'i-heroicons-arrow-up-right' : 'i-heroicons-arrow-down-left'
+)
+
+const iconColor = computed(
+  () => isIncome.value ? 'text-green-600' : 'text-red-600'  )
+
+
+const isIncome = computed(
+  () => props.transaction?.type === 'Income'
+)
+
+
+const isLoading = ref(false);
+
+const deleteTransaction = async () => {
+  isLoading.value = true;
+  try {
+    await supabase
+      .from('transactions')
+      .delete()
+      .eq('id', props.transaction.id)
+
+    emit('deleted', props.transaction.id)
+
+    toast.add({
+      title: 'Transaction deleted',
+      icon: 'i-heroicons-check-circle',
+      color: 'green'
+    })
+  } catch (error) {
+    toast.add({
+      title: error,
+      icon: 'i-heroicons-exlamation-circle',
+      color: 'red'
+    })
+
+  } finally {
+    isLoading.value = false;
+  }
+}
 </script>
