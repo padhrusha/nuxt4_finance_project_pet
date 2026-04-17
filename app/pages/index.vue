@@ -15,14 +15,14 @@
     <Trend
       color="green"
       title="Income"
-      :amount="4000"
+      :amount="incomeTotal"
       :last-amount="3000"
       :loading="false"
     />
     <Trend
       color="red"
       title="Expense"
-      :amount="2000"
+      :amount="expenseTotal"
       :last-amount="3000"
       :loading="isLoading"
     />
@@ -40,6 +40,25 @@
       :last-amount="3000"
       :loading="isLoading"
     />
+  </section>
+
+  <section class="flex justify-between mb-10">
+    <div>
+      <h2 class="text-2xl font-extrabold">Transactions</h2>
+      <div class="text-gray-500 dark:text-gray-400">
+        You have {{ incomeCount }} and {{ expenseCount }} expenses this period
+      </div>
+    </div>
+    <div>
+      <TransactionModal v-model="isOpen"></TransactionModal>
+      <UButton
+        icon="i-heroicons-plus-circle"
+        color="neutral"
+        variant="solid"
+        label="Add"
+        @click="isOpen=true"
+      ></UButton>
+    </div>
   </section>
 
   <section v-if="!isLoading">
@@ -70,23 +89,21 @@ import { transactionViewOptions } from "~/constants";
 
 const selectedOption = ref(transactionViewOptions[1]);
 const isLoading = ref(false);
-const transactions = ref([])
+const transactions = ref([]);
+const isOpen = ref(false)
 
 const supabase = useSupabaseClient();
 
 const fetchTransactions = async () => {
   isLoading.value = true;
   try {
-    const { data } = await useAsyncData(
-      "transactions",
-      async () => {
-        const { data, error } = await supabase.from("transactions").select();
+    const { data } = await useAsyncData("transactions", async () => {
+      const { data, error } = await supabase.from("transactions").select();
 
-        if (error) return [];
+      if (error) return [];
 
-        return data;
-      },
-    );
+      return data;
+    });
     return data.value;
   } catch (err) {
     console.log(err);
@@ -95,7 +112,8 @@ const fetchTransactions = async () => {
   }
 };
 
-const refreshTransactions = async () => transactions.value = await fetchTransactions();
+const refreshTransactions = async () =>
+  (transactions.value = await fetchTransactions());
 await refreshTransactions();
 
 const transactionsGroupsByDate = computed(() => {
@@ -113,5 +131,20 @@ const transactionsGroupsByDate = computed(() => {
   return grouped;
 });
 
+const income = computed(() =>
+  transactions.value.filter((tr) => tr.type === "Income"),
+);
+const expense = computed(() =>
+  transactions.value.filter((tr) => tr.type === "Expense"),
+);
 
+const incomeCount = computed(() => income.value.length);
+const expenseCount = computed(() => expense.value.length);
+
+const incomeTotal = computed(() =>
+  income.value.reduce((sum, transaction) => sum + transaction.amount, 0),
+);
+const expenseTotal = computed(() =>
+  expense.value.reduce((sum, transaction) => sum + transaction.amount, 0),
+);
 </script>
