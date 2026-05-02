@@ -16,29 +16,29 @@
       color="green"
       title="Income"
       :amount="incomeTotal"
-      :last-amount="3000"
-      :loading="false"
+      :last-amount="prevIncomeTotal"
+      :loading="pending"
     />
     <Trend
       color="red"
       title="Expense"
       :amount="expenseTotal"
-      :last-amount="3000"
-      :loading="isLoading"
+      :last-amount="prevExpenseTotal"
+      :loading="pending"
     />
     <Trend
       color="green"
-      title="Investemnts"
+      title="Investements"
       :amount="4000"
       :last-amount="3000"
-      :loading="isLoading"
+      :loading="pending"
     />
     <Trend
       color="red"
       title="Savings"
       :amount="2000"
       :last-amount="3000"
-      :loading="isLoading"
+      :loading="pending"
     />
   </section>
 
@@ -50,23 +50,19 @@
       </div>
     </div>
     <div>
-      <TransactionModal v-model="isOpen"></TransactionModal>
+      <TransactionModal v-model="isOpen" @saved="refresh()"></TransactionModal>
       <UButton
         icon="i-heroicons-plus-circle"
         color="neutral"
         variant="solid"
         label="Add"
-        @click="isOpen=true"
+        @click="isOpen = true"
       ></UButton>
     </div>
   </section>
 
-  <section v-if="!isLoading">
-    <div
-      v-for="(trans, date) in transactionsGroupsByDate"
-      :key="date"
-      class="mb-10"
-    >
+  <section v-if="!pending">
+    <div v-for="(trans, date) in byDate" :key="date" class="mb-10">
       <DailyTransactionSummary
         :date="date"
         :transactions="trans"
@@ -75,7 +71,8 @@
         v-for="transaction in trans"
         key="transaction.id"
         :transaction
-        @deleted="refreshTransactions()"
+        @deleted="refresh()"
+        @edited = 
       ></Transaction>
     </div>
   </section>
@@ -87,64 +84,30 @@
 <script setup>
 import { transactionViewOptions } from "~/constants";
 
-const selectedOption = ref(transactionViewOptions[1]);
-const isLoading = ref(false);
-const transactions = ref([]);
-const isOpen = ref(false)
+const user = useSupabaseUser();
 
-const supabase = useSupabaseClient();
-
-const fetchTransactions = async () => {
-  isLoading.value = true;
-  try {
-    const { data } = await useAsyncData("transactions", async () => {
-      const { data, error } = await supabase.from("transactions").select();
-
-      if (error) return [];
-
-      return data;
-    });
-    return data.value;
-  } catch (err) {
-    console.log(err);
-  } finally {
-    isLoading.value = false;
-  }
-};
-
-const refreshTransactions = async () =>
-  (transactions.value = await fetchTransactions());
-await refreshTransactions();
-
-const transactionsGroupsByDate = computed(() => {
-  let grouped = {};
-
-  for (const transaction of transactions.value) {
-    const date = new Date(transaction.created_at).toISOString().split("T")[0];
-    if (!grouped[date]) {
-      grouped[date] = [];
-    }
-
-    grouped[date].push(transaction);
-  }
-
-  return grouped;
-});
-
-const income = computed(() =>
-  transactions.value.filter((tr) => tr.type === "Income"),
+const selectedOption = ref(
+  user.value.user_matadata?.transaction_view ?? transactionViewOptions[1],
 );
-const expense = computed(() =>
-  transactions.value.filter((tr) => tr.type === "Expense"),
-);
+const isOpen = ref(false);
+const { current, previous } = useSelectedTimePeriod(selectedOption);
 
-const incomeCount = computed(() => income.value.length);
-const expenseCount = computed(() => expense.value.length);
+const {
+  pending,
+  refresh,
+  transactions: {
+    incomeCount,
+    expenseCount,
+    incomeTotal,
+    expenseTotal,
+    grouped: { byDate },
+  },
+} = await useFetchTransactions(current);
 
-const incomeTotal = computed(() =>
-  income.value.reduce((sum, transaction) => sum + transaction.amount, 0),
-);
-const expenseTotal = computed(() =>
-  expense.value.reduce((sum, transaction) => sum + transaction.amount, 0),
-);
+const {
+  transactions: {
+    incomeTotal: prevIncomeTotal,
+    expenseTotal: prevExpenseTotal,
+  },
+} = await useFetchTransactions(previous);
 </script>

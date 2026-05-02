@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxt/eslint', '@nuxtjs/supabase'],
   css: ['~/assets/css/main.css'],
   supabase: {
-    redirect: false
+    redirect: true
   },
   colorMode: {    
     preference: 'light'

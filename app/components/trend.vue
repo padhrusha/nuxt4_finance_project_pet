@@ -26,6 +26,8 @@ const props = defineProps({
   loading: Boolean
 })
 
+const {amount} = toRefs(props)
+
 const colorClasses = {
   green: 'text-green-600 dark:text-green-400',
   red: 'text-red-600 dark:text-red-400',
@@ -44,5 +46,5 @@ const trendingUp = computed(() => props.amount >= props.lastAmount)
 const icon = computed(() => trendingUp.value ? 'i-heroicons-arrow-trending-up' : 'i-heroicons-arrow-trending-down')
 const colorClass = computed(() => colorClasses[props.color] ?? '')
 
-const {currency} = useCurrency(props.amount);
+const {currency} = useCurrency(amount);
 </script>
